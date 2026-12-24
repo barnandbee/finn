@@ -97,13 +97,13 @@ def build(src, pdf_dir):
         .quantize(128).save(DOCS / "icon.png", optimize=True)
 
     page = (TOOLS / "template.html").read_text()
-    for k, v in {"TITLE": esc(book["title"]), "SITE": book["site"], "PDF": book["pdf"], "COUNT": str(n),
+    for k, v in {"TITLE": esc(book["title"]), "AUTHOR": esc(book["author"]), "SITE": book["site"], "PDF": book["pdf"], "COUNT": str(n),
                  "SLIDES": "\n".join(slides)}.items():
         page = page.replace("{{" + k + "}}", v)
     (DOCS / "index.html").write_text(page)
 
     (pdf_dir / "book.html").write_text(f"""<!DOCTYPE html><html lang="en"><meta charset="utf-8">
-<title>{esc(book["title"])}</title><style>
+<title>{esc(book["title"])}</title><meta name="author" content="{esc(book["author"])}"><style>
 @page{{size:1280px 720px;margin:0}} body{{margin:0}}
 section{{position:relative;width:1280px;height:720px;overflow:hidden;break-after:page}}
 section:last-child{{break-after:auto}} img{{display:block;width:1280px;height:720px}}

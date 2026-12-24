@@ -1,6 +1,6 @@
 # Mr. Finn Boffington Searches for a Sausage Under the Sea
 
-A rhyming picture book, as a website (`docs/`) and a landscape PDF.
+By Jeff Parkin. A rhyming picture book, as a website (`docs/`) and a landscape PDF.
 
 - Swipe, tap or use the arrow keys to turn pages. Link to a page with `#page-5`.
 - Videos start muted. Tap the picture for sound.
