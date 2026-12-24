@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<meta name="description" content="A rhyming picture book to read on your phone, tablet or computer.">
+<meta name="theme-color" content="#0a2a33">
+<meta property="og:type" content="book">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:url" content="{{SITE}}">
+<meta property="og:image" content="{{SITE}}cover.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="book.css">
+<script src="book.js" defer></script>
+</head>
+<body>
+<h1 class="sr">{{TITLE}}</h1>
+<main id="stage">
+<div id="track">
+{{SLIDES}}
+</div>
+</main>
+<nav aria-label="Pages">
+<button id="prev" type="button" aria-label="Previous page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button>
+<span id="count" aria-hidden="true">1 / {{COUNT}}</span>
+<button id="next" type="button" aria-label="Next page"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="fwd" d="M9 4l8 8-8 8"/><path class="again" d="M5 12a7 7 0 1 0 2.5-5.4M7 2.5v4.6h4.6"/></svg></button>
+</nav>
+<p id="hint">Turn your phone sideways for bigger pictures</p>
+<p id="live" class="sr" aria-live="polite"></p>
+<noscript><p class="noscript">Page turning needs JavaScript. You can <a href="{{PDF}}">read the PDF</a> instead.</p></noscript>
+</body>
+</html>

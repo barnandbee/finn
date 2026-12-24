@@ -1,0 +1,193 @@
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const stage = $("stage"), track = $("track"), prev = $("prev"), next = $("next");
+  const slides = [...document.querySelectorAll(".slide")];
+  const last = slides.length - 1;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  let current = -1;
+
+  slides.forEach((s, i) => { s.style.left = `${i * 100}vw`; });
+
+  // ---- Loading -------------------------------------------------------------
+  function load(slide) {
+    for (const el of slide.querySelectorAll("[data-src]")) {
+      if (el.dataset.srcset) el.srcset = el.dataset.srcset;
+      if (el.dataset.poster) el.poster = el.dataset.poster;
+      el.src = playable(el.dataset.src);
+      if (el.tagName === "VIDEO") el.preload = "auto";
+      el.removeAttribute("data-src");
+    }
+  }
+  // The single-file preview embeds its videos; phones only play those as blobs.
+  function playable(src) {
+    if (!src.startsWith("data:video")) return src;
+    const bytes = Uint8Array.from(atob(src.split(",")[1]), (c) => c.charCodeAt(0));
+    return URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
+  }
+
+  // ---- Videos --------------------------------------------------------------
+  const videoOf = (i) => slides[i]?.querySelector("video");
+  const panelOf = (v) => v.parentNode.querySelector(".panel");
+
+  function labelSound(v) {
+    v.parentNode.querySelector(".sound").textContent = v.muted ? "Tap for sound" : "Sound off";
+  }
+  function showPanel(v, label) {
+    panelOf(v).querySelector(".replay").textContent = label;
+    panelOf(v).hidden = false;
+    v.parentNode.querySelector(".sound").hidden = true;
+  }
+  function play(v) {
+    panelOf(v).hidden = true;
+    v.parentNode.querySelector(".sound").hidden = false;
+    v.play().catch((e) => {
+      // Low-power mode and some settings block autoplay: offer a button.
+      if (e.name === "NotAllowedError" && v === videoOf(current)) showPanel(v, "Play video");
+    });
+  }
+  function start(v) {
+    v.muted = true;
+    labelSound(v);
+    if (calm.matches) showPanel(v, "Play video"); else play(v);
+  }
+  function stop(v) {
+    v.pause();
+    v.muted = true;
+    if (v.readyState) v.currentTime = 0;
+  }
+  function toggleSound(v) {
+    if (!panelOf(v).hidden) return;
+    v.muted = !v.muted;
+    if (!v.muted) v.currentTime = 0; // hear it from the beginning
+    labelSound(v);
+    play(v);
+  }
+
+  slides.forEach((s, i) => {
+    const v = videoOf(i);
+    if (!v) return;
+    v.addEventListener("ended", () => { if (i === current) showPanel(v, "Watch again"); });
+    s.querySelector(".sound").addEventListener("click", () => toggleSound(v));
+    s.querySelector(".replay").addEventListener("click", () => { v.currentTime = 0; play(v); });
+    s.querySelector(".restart")?.addEventListener("click", () => go(0));
+  });
+  document.addEventListener("visibilitychange", () => {
+    const v = videoOf(current);
+    if (!v || !panelOf(v).hidden) return;
+    if (document.hidden) v.pause(); else play(v);
+  });
+
+  // ---- Turning pages -------------------------------------------------------
+  function place(offset = 0) {
+    track.style.transform = `translate3d(calc(${-current * 100}vw + ${offset}px), 0, 0)`;
+  }
+  function go(to, jump = false) {
+    to = Math.max(0, Math.min(last, to));
+    if (to === current) return place();
+    const from = current;
+    current = to;
+    if (videoOf(from)) stop(videoOf(from));
+
+    track.classList.toggle("still", jump || Math.abs(to - from) > 1);
+    slides.forEach((s, i) => {
+      const near = Math.abs(i - to) <= 1;
+      s.classList.toggle("near", near);
+      s.inert = i !== to;
+      if (near) load(s);
+    });
+    if (slides[to + 2]) load(slides[to + 2]);
+    place();
+
+    prev.disabled = to === 0;
+    document.body.classList.toggle("last", to === last);
+    next.setAttribute("aria-label", to === last ? "Read again from the start" : "Next page");
+    $("count").textContent = `${to + 1} / ${slides.length}`;
+    if (!jump) {
+      const text = slides[to].querySelector("p.sr")?.innerText || slides[to].querySelector("video").getAttribute("aria-label");
+      $("live").textContent = `Page ${to + 1} of ${slides.length}. ${text}`;
+    }
+    try { history.replaceState(null, "", `#page-${to + 1}`); } catch { /* sandboxed preview */ }
+    if (videoOf(to)) start(videoOf(to));
+  }
+  const forward = () => go(current === last ? 0 : current + 1);
+  const back = () => go(current - 1);
+  prev.addEventListener("click", back);
+  next.addEventListener("click", forward);
+
+  // ---- Swipe ---------------------------------------------------------------
+  let drag = null, swallowClick = false;
+  const zoomed = () => (window.visualViewport?.scale || 1) > 1.05;
+  window.visualViewport?.addEventListener("resize", () => stage.classList.toggle("zoomed", zoomed()));
+
+  stage.addEventListener("pointerdown", (e) => {
+    swallowClick = false;
+    if (!e.isPrimary) { cancel(); swallowClick = true; return; } // second finger: pinch
+    if (e.pointerType === "mouse" || zoomed()) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, on: false };
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    drag.dx = e.clientX - drag.x;
+    if (!drag.on) {
+      if (Math.abs(drag.dx) < 10 || Math.abs(drag.dx) < Math.abs(e.clientY - drag.y)) return;
+      drag.on = swallowClick = true;
+      stage.setPointerCapture(e.pointerId);
+      track.classList.add("still");
+    }
+    const edge = (current === 0 && drag.dx > 0) || (current === last && drag.dx < 0);
+    place(edge ? drag.dx / 4 : drag.dx);
+  });
+  stage.addEventListener("pointerup", (e) => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const { dx, t, on } = drag;
+    drag = null;
+    if (!on) return;
+    track.classList.remove("still");
+    const flick = Math.abs(dx) > 30 && Math.abs(dx) / (e.timeStamp - t) > 0.35;
+    if (flick || Math.abs(dx) > innerWidth * 0.22) go(current + (dx < 0 ? 1 : -1)); else place();
+  });
+  function cancel() {
+    if (!drag) return;
+    drag = null;
+    track.classList.remove("still");
+    place();
+  }
+  stage.addEventListener("pointercancel", cancel);
+
+  // ---- Tap: left third goes back, the rest goes on. On a video page the
+  // middle of the picture switches the sound and only the sides turn pages.
+  stage.addEventListener("click", (e) => {
+    if (swallowClick) { swallowClick = false; return; }
+    if (zoomed() || e.target.closest("button, a")) return;
+    const v = videoOf(current);
+    if (v) {
+      const r = v.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+      if (x < 0.15) back();
+      else if (x > 0.85) { if (current !== last) forward(); }
+      else toggleSound(v);
+    } else if (e.clientX < innerWidth / 3) back();
+    else if (current !== last) forward();
+  });
+
+  // ---- Keys and links ------------------------------------------------------
+  addEventListener("keydown", (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === " " && e.target.closest?.("button, a")) return;
+    const k = e.key;
+    if (["ArrowRight", "ArrowDown", "PageDown", " "].includes(k)) go(current + 1);
+    else if (["ArrowLeft", "ArrowUp", "PageUp"].includes(k)) back();
+    else if (k === "Home") go(0);
+    else if (k === "End") go(last);
+    else return;
+    e.preventDefault();
+  });
+  const fromLink = () => (parseInt(/^#page-(\d+)$/.exec(location.hash)?.[1], 10) || 1) - 1;
+  addEventListener("hashchange", () => go(fromLink(), true));
+
+  const sideways = matchMedia("(orientation: landscape)");
+  const turned = () => { if (sideways.matches) document.body.classList.add("turned"); };
+  sideways.addEventListener("change", turned);
+  turned();
+
+  go(fromLink(), true);
+})();

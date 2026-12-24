@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Build the picture book website and PDF.
+
+    python3 tools/build.py /path/to/originals [--preview preview.html]
+
+Page order, verses and descriptions live in tools/book.json. The originals are
+only read; compressed copies go in docs/. Needs Pillow, ffmpeg and Chromium
+(set CHROME if it is not found).
+"""
+import argparse, base64, html, json, os, re, shutil, subprocess, tempfile
+from pathlib import Path
+from PIL import Image, ImageOps
+
+ROOT = Path(__file__).resolve().parent.parent
+DOCS, TOOLS = ROOT / "docs", ROOT / "tools"
+MEDIA = DOCS / "media"
+WIDTHS = (1200, 2000)
+esc = lambda s: html.escape(s, quote=True)
+
+
+def ffmpeg(*args):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, args)], check=True)
+
+
+def to_16_9(im):
+    """Extend a slightly-too-wide picture by mirroring its parchment edge."""
+    im = im.convert("RGB")
+    w, h = im.size
+    pad = round(w * 9 / 16) - h
+    if pad <= 1:
+        return im
+    top = pad // 2
+    out = Image.new("RGB", (w, h + pad))
+    out.paste(im, (0, top))
+    out.paste(ImageOps.flip(im.crop((0, 0, w, top))), (0, 0))
+    out.paste(ImageOps.flip(im.crop((0, h - (pad - top), w, h))), (0, top + h))
+    return out
+
+
+def resized(im, width):
+    if width >= im.width:
+        return im
+    return im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+
+
+def build(src, pdf_dir):
+    book = json.loads((TOOLS / "book.json").read_text())
+    shutil.rmtree(MEDIA, ignore_errors=True)
+    MEDIA.mkdir(parents=True)
+    n = len(book["pages"])
+    slides, pdf_pages = [], []
+    for i, p in enumerate(book["pages"], 1):
+        name, f = f"page-{i:02d}", src / p["file"]
+        verse = "".join(f"<br>{esc(l)}" if k else esc(l) for k, l in enumerate(p["text"].split("\n")))
+        sr = f'<p class="sr">{verse}</p>' if verse else ""
+        jpg = pdf_dir / f"{name}.jpg"
+        link = ""
+        if "still" in p:
+            ffmpeg("-i", f, "-c:v", "libx264", "-crf", 25, "-preset", "veryslow", "-pix_fmt", "yuv420p",
+                   "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-map_metadata", -1, MEDIA / f"{name}.mp4")
+            tmp = pdf_dir / "frame.png"
+            ffmpeg("-i", f, "-frames:v", 1, tmp)
+            Image.open(tmp).convert("RGB").save(MEDIA / f"{name}.webp", quality=82, method=6)
+            ffmpeg("-ss", p["still"], "-i", f, "-frames:v", 1, tmp)
+            Image.open(tmp).convert("RGB").save(jpg, quality=88, optimize=True)
+            url = f'{book["site"]}#page-{i}'
+            link = f'<a href="{esc(url)}">▶&#xFE0E; Watch the video</a>'
+            last = i == n
+            media = (f'<video data-src="media/{name}.mp4" data-poster="media/{name}.webp" muted playsinline '
+                     f'preload="none" width="1280" height="720" aria-label="{esc(p["alt"])}"></video>'
+                     f'<button class="sound" type="button">Tap for sound</button>'
+                     f'<div class="panel" hidden>'
+                     + ('<button class="restart primary" type="button">Read again</button>' if last else "")
+                     + '<button class="replay" type="button">Watch again</button>'
+                     + (f'<a class="pdf" href="{book["pdf"]}">Get the PDF</a>' if last else "") + "</div>")
+        else:
+            im = to_16_9(Image.open(f))
+            sizes = sorted({min(w, im.width) for w in WIDTHS})
+            for w in sizes:
+                resized(im, w).save(MEDIA / f"{name}-{w}.webp", quality=80, method=6)
+            resized(im, 2000).save(jpg, quality=80, optimize=True, progressive=True)
+            srcset = ", ".join(f"media/{name}-{w}.webp {w}w" for w in sizes)
+            pre = "" if i == 1 else "data-"
+            media = (f'<img {pre}src="media/{name}-{sizes[0]}.webp" {pre}srcset="{srcset}" sizes="var-sizes" '
+                     f'width="1600" height="900" alt="{esc(p["alt"])}" draggable="false">'
+                     ).replace("var-sizes", "(max-aspect-ratio: 1/1) 100vw, min(100vw, 178vh)")
+            if i == 1:
+                og = resized(im, 1200)
+                og.save(DOCS / "cover.jpg", quality=80, optimize=True)
+        slides.append(f'<section class="slide" aria-label="Page {i} of {n}"><div class="page">{media}{sr}</div></section>')
+        pdf_pages.append(f'<section><img src="{jpg.name}" alt="{esc(p["alt"])} {esc(p["text"])}">{link}</section>')
+
+    # Icon: Finn's face, from the first story page
+    im = Image.open(src / "IMG_2005.png").convert("RGB")
+    s = im.width / 2000
+    im.crop([round(v * s) for v in (690, 215, 1065, 590)]).resize((180, 180), Image.LANCZOS)\
+        .quantize(128).save(DOCS / "icon.png", optimize=True)
+
+    page = (TOOLS / "template.html").read_text()
+    for k, v in {"TITLE": esc(book["title"]), "SITE": book["site"], "PDF": book["pdf"], "COUNT": str(n),
+                 "SLIDES": "\n".join(slides)}.items():
+        page = page.replace("{{" + k + "}}", v)
+    (DOCS / "index.html").write_text(page)
+
+    (pdf_dir / "book.html").write_text(f"""<!DOCTYPE html><html lang="en"><meta charset="utf-8">
+<title>{esc(book["title"])}</title><style>
+@page{{size:1280px 720px;margin:0}} body{{margin:0}}
+section{{position:relative;width:1280px;height:720px;overflow:hidden;break-after:page}}
+section:last-child{{break-after:auto}} img{{display:block;width:1280px;height:720px}}
+a{{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);padding:13px 30px;border-radius:40px;
+background:#fdf3d7;border:3px solid #5b3413;color:#4a2a10;font:bold 27px Georgia,'Gelasio',serif;text-decoration:none;white-space:nowrap}}
+</style>{"".join(pdf_pages)}""")
+    chrome = os.environ.get("CHROME") or "/opt/pw-browsers/chromium"
+    subprocess.run([chrome, "--headless", "--no-sandbox", "--disable-gpu", "--no-pdf-header-footer",
+                    f"--print-to-pdf={DOCS / book['pdf']}", (pdf_dir / "book.html").as_uri()],
+                   check=True, stderr=subprocess.DEVNULL)
+
+
+def preview(out):
+    """One self-contained file for checking the book before it goes online."""
+    types = {".webp": "image/webp", ".mp4": "video/mp4"}
+    page = (DOCS / "index.html").read_text()
+    page = page.replace('<link rel="stylesheet" href="book.css">', f"<style>{(DOCS / 'book.css').read_text()}</style>")
+    page = re.sub(r'<link rel="(?:icon|apple-touch-icon)"[^>]*>', "", page)
+    page = re.sub(r' (?:data-)?srcset="[^"]*"', "", page)
+    page = re.sub(r'<a class="pdf".*?</a>', "", page)
+    # Use the larger copy of each picture
+    page = re.sub(r"media/(page-\d+)-\d+\.webp", lambda m: "media/" + sorted(
+        MEDIA.glob(m[1] + "-*.webp"), key=lambda f: int(f.stem.split("-")[-1]))[-1].name, page)
+    uri = lambda m: f"data:{types[Path(m[0]).suffix]};base64," + base64.b64encode((DOCS / m[0]).read_bytes()).decode()
+    page = re.sub(r"media/[\w-]+\.(?:webp|mp4)", uri, page)
+    js = (DOCS / "book.js").read_text()
+    page = page.replace('<script src="book.js" defer></script>', "").replace("</body>", f"<script>{js}</script></body>")
+    out.write_text(page)
+
+
+ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+ap.add_argument("originals", type=Path)
+ap.add_argument("--preview", type=Path)
+a = ap.parse_args()
+with tempfile.TemporaryDirectory() as t:
+    build(a.originals, Path(t))
+if a.preview:
+    preview(a.preview)

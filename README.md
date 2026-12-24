@@ -1,1 +1,17 @@
-# finn
+# Mr. Finn Boffington Searches for a Sausage Under the Sea
+
+A rhyming picture book, as a website (`docs/`) and a landscape PDF.
+
+- Swipe, tap or use the arrow keys to turn pages. Link to a page with `#page-5`.
+- Videos start muted. Tap the picture for sound.
+
+## Rebuilding
+
+Page order, verses and picture descriptions are in `tools/book.json`. Keep the
+original images and videos in a folder outside this repo, then run:
+
+    python3 tools/build.py /path/to/originals --preview /path/to/preview.html
+
+This needs Python with Pillow, ffmpeg and Chromium (set `CHROME` to its path).
+It replaces `docs/media`, `docs/index.html` and the PDF. The preview is a single
+file for checking the book before publishing.

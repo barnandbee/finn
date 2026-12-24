@@ -1,0 +1,11 @@
+# Original artwork and videos stay out of the repo
+/originals/
+IMG_*
+*.mov
+*.MOV
+*.png
+*.mp4
+# ...except the compressed files the site needs
+!/docs/media/*.mp4
+!/docs/icon.png
+__pycache__/

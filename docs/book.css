@@ -1,0 +1,104 @@
+:root {
+  --gutter: 56px;
+  --foot: 44px;
+  --vh: 100vh;
+  --w: min(100vw - 2 * var(--gutter), (var(--vh) - var(--foot)) * 16 / 9);
+  --cream: #fdf3d7;
+  --brown: #4a2a10;
+}
+@supports (height: 100dvh) { :root { --vh: 100dvh; } }
+
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; }
+body {
+  background: #0a2a33 radial-gradient(circle at 50% 35%, #15505c, #0a2a33 75%) no-repeat;
+  color: var(--cream);
+  font-family: Georgia, "Noto Serif", serif;
+  -webkit-text-size-adjust: 100%;
+}
+
+#stage {
+  position: fixed; inset: 0; height: calc(var(--vh) - var(--foot)); overflow: hidden;
+  touch-action: pan-y pinch-zoom; -webkit-tap-highlight-color: transparent;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+#stage.zoomed { touch-action: auto; }
+#track { height: 100%; transition: transform .38s cubic-bezier(.2, .7, .2, 1); }
+#track.still { transition: none; }
+.slide {
+  position: absolute; top: 0; width: 100vw; height: 100%;
+  display: grid; place-items: center; visibility: hidden;
+}
+.slide.near { visibility: visible; }
+.page {
+  position: relative; width: var(--w); aspect-ratio: 16 / 9; overflow: hidden;
+  background: #f3e3ba; border-radius: 3px; box-shadow: 0 6px 28px rgb(0 0 0 / .45);
+}
+.page img, .page video { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+button, .panel a {
+  font: inherit; color: var(--brown); background: var(--cream); cursor: pointer;
+  border: 2px solid #8a5a2b; border-radius: 99px; touch-action: manipulation;
+}
+button:focus-visible, a:focus-visible { outline: 3px solid #ffb52e; outline-offset: 2px; }
+
+.sound {
+  position: absolute; right: 2.5%; bottom: 4%; min-height: 44px; padding: 0 16px;
+  font-size: 16px; opacity: .94;
+}
+.panel {
+  position: absolute; inset: 0; display: flex; flex-wrap: wrap; gap: 10px;
+  align-items: center; justify-content: center; align-content: center; background: rgb(0 0 0 / .35);
+}
+.panel[hidden] { display: none; }
+.panel button, .panel a {
+  min-height: 46px; padding: 0 20px; font-size: 17px;
+  display: inline-flex; align-items: center; text-decoration: none;
+}
+.panel .primary { background: #ffcf5c; font-weight: bold; }
+
+nav button {
+  position: fixed; top: calc((var(--vh) - var(--foot)) / 2 - 24px); width: 48px; height: 48px;
+  padding: 0; display: grid; place-items: center;
+}
+#prev { left: 4px; }
+#next { right: 4px; }
+nav button:disabled { visibility: hidden; }
+nav svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.again, .last .fwd { display: none; }
+.last .again { display: inline; }
+#count { position: fixed; left: 0; right: 0; bottom: 12px; text-align: center; font-size: 15px; pointer-events: none; }
+#hint { display: none; margin: 0; }
+
+/* Phones held sideways: give the picture the full height */
+@media (orientation: landscape) and (max-height: 520px) {
+  :root { --foot: 0px; }
+  #count { right: auto; left: 0; width: var(--gutter); bottom: 10px; font-size: 12px; }
+}
+
+/* Phones held upright: full-width picture, controls underneath */
+@media (orientation: portrait) {
+  :root { --gutter: 0px; --foot: 0px; }
+  .page { border-radius: 0; }
+  .sound { min-height: 38px; padding: 0 13px; font-size: 14px; }
+  nav {
+    position: fixed; left: 0; right: 0; top: calc(var(--vh) / 2 + var(--w) * 9 / 32 + 18px);
+    display: flex; justify-content: center; align-items: center; gap: 22px; pointer-events: none;
+  }
+  nav button { position: static; width: 54px; height: 54px; pointer-events: auto; }
+  #count { position: static; min-width: 64px; font-size: 17px; }
+  #hint {
+    display: block; position: fixed; left: 0; right: 0; padding: 0 24px; text-align: center;
+    bottom: calc(var(--vh) / 2 + var(--w) * 9 / 32 + 22px); font-size: 17px; pointer-events: none;
+  }
+  .turned #hint { display: none; }
+}
+
+.sr {
+  position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.noscript { position: fixed; left: 0; right: 0; bottom: 12px; text-align: center; }
+.noscript a { color: inherit; }
+
+@media (prefers-reduced-motion: reduce) { #track { transition: none; } }
