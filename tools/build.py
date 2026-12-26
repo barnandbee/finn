@@ -107,7 +107,7 @@ def build(src, pdf_dir):
     for name, song in book.get("music", {}).items():
         # Even out the volume and keep it soft: iPhones ignore volume set by a page.
         ffmpeg("-i", src / song, "-vn", "-af", "loudnorm=I=-24:TP=-3:LRA=9", "-ar", 44100, "-c:a", "libmp3lame",
-               "-b:a", "128k", "-map_metadata", -1, MEDIA / f"music-{name}.mp3")
+               "-b:a", "112k", "-map_metadata", -1, MEDIA / f"music-{name}.mp3")
         music += f'<audio data-song="{name}" src="media/music-{name}.mp3" loop preload="none"></audio>\n'
     if music:
         music += ('<button id="tune" type="button" aria-pressed="true" aria-label="Music">'
