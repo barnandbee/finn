@@ -23,6 +23,13 @@ def ffmpeg(*args):
     subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, args)], check=True)
 
 
+def loudness(f):
+    """Average loudness in LUFS."""
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(f), "-vn", "-af", "loudnorm=print_format=json", "-f", "null", "-"],
+                       check=True, capture_output=True, text=True)
+    return float(re.search(r'"input_i" : "([^"]+)"', r.stderr)[1])
+
+
 def to_16_9(im):
     """Extend a slightly-too-wide picture by mirroring its parchment edge."""
     im = im.convert("RGB")
@@ -105,8 +112,8 @@ def build(src, pdf_dir):
 
     music = ""
     for name, song in book.get("music", {}).items():
-        # Even out the volume and keep it soft: iPhones ignore volume set by a page.
-        ffmpeg("-i", src / song, "-vn", "-af", "loudnorm=I=-24:TP=-3:LRA=9", "-ar", 44100, "-c:a", "libmp3lame",
+        # Bring each song to the same soft level: iPhones ignore volume set by a page.
+        ffmpeg("-i", src / song, "-vn", "-af", f"volume={-24 - loudness(src / song):.1f}dB", "-ar", 44100, "-c:a", "libmp3lame",
                "-b:a", "112k", "-map_metadata", -1, MEDIA / f"music-{name}.mp3")
         music += f'<audio data-song="{name}" src="media/music-{name}.mp3" loop preload="none"></audio>\n'
     if music:

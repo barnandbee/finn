@@ -2,7 +2,7 @@
   "title": "Mr. Finn Boffington Searches for a Sausage Under the Sea",
   "author": "Jeff Parkin",
   "site": "https://barnandbee.github.io/finn/",
-  "music": {"main": "lovable-rectangle.wav"},
+  "music": {"main": "lovable-rectangle.wav", "adventure": "finn-boffingtons-adventure.wav"},
   "pdf": "mr-finn-boffington-sausage-under-the-sea.pdf",
   "pages": [
     {"file": "IMG_2004.png", "song": "adventure", "alt": "Front cover. Under the sea, blue, box-shaped Mr. Finn Boffington swims with a map and a lantern. Duchess Capybara-Wiggins rides in a brass submarine, a giant sausage floats on an anchor, and orange Mr. Flynn Boddington scowls from a cave.", "text": "Mr. Finn Boffington Searches for a Sausage Under the Sea\nBy Jeff Parkin"},
