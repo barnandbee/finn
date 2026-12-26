@@ -20,26 +20,30 @@
   }
   // The single-file preview embeds its videos; phones only play those as blobs.
   function playable(src) {
-    if (!src.startsWith("data:video")) return src;
+    if (!src.startsWith("data:")) return src;
     const bytes = Uint8Array.from(atob(src.split(",")[1]), (c) => c.charCodeAt(0));
-    return URL.createObjectURL(new Blob([bytes], { type: "video/mp4" }));
+    return URL.createObjectURL(new Blob([bytes], { type: src.slice(5, src.indexOf(";")) }));
   }
 
   // ---- Videos --------------------------------------------------------------
   const videoOf = (i) => slides[i]?.querySelector("video");
   const panelOf = (v) => v.parentNode.querySelector(".panel");
+  const soundOf = (v) => v.parentNode.querySelector(".sound"); // none on silent videos
 
   function labelSound(v) {
-    v.parentNode.querySelector(".sound").textContent = v.muted ? "Tap for sound" : "Sound off";
+    if (soundOf(v)) soundOf(v).textContent = v.muted ? "Tap for sound" : "Sound off";
+    tune();
   }
   function showPanel(v, label) {
     panelOf(v).querySelector(".replay").textContent = label;
     panelOf(v).hidden = false;
-    v.parentNode.querySelector(".sound").hidden = true;
+    if (soundOf(v)) soundOf(v).hidden = true;
+    tune();
   }
   function play(v) {
     panelOf(v).hidden = true;
-    v.parentNode.querySelector(".sound").hidden = false;
+    if (soundOf(v)) soundOf(v).hidden = false;
+    tune();
     v.play().catch((e) => {
       // Low-power mode and some settings block autoplay: offer a button.
       if (e.name === "NotAllowedError" && v === videoOf(current)) showPanel(v, "Play video");
@@ -67,15 +71,45 @@
     const v = videoOf(i);
     if (!v) return;
     v.addEventListener("ended", () => { if (i === current) showPanel(v, "Watch again"); });
-    s.querySelector(".sound").addEventListener("click", () => toggleSound(v));
+    soundOf(v)?.addEventListener("click", () => toggleSound(v));
     s.querySelector(".replay").addEventListener("click", () => { v.currentTime = 0; play(v); });
     s.querySelector(".restart")?.addEventListener("click", () => go(0));
   });
   document.addEventListener("visibilitychange", () => {
+    tune();
     const v = videoOf(current);
     if (!v || !panelOf(v).hidden) return;
     if (document.hidden) v.pause(); else play(v);
   });
+
+  // ---- Background music ----------------------------------------------------
+  // Browsers only allow sound after a tap or key press, so the music starts with
+  // the first one. It pauses while a video is playing its own sound.
+  const music = $("music"), tuneBtn = $("tune");
+  let musicOn = true, touched = false;
+  try { musicOn = localStorage.getItem("music") !== "off"; } catch { /* storage blocked */ }
+  if (music) music.src = playable(music.getAttribute("src"));
+
+  function tune() {
+    if (!music) return;
+    const v = videoOf(current);
+    const videoTalking = v && !v.muted && panelOf(v).hidden;
+    tuneBtn.setAttribute("aria-pressed", musicOn);
+    if (musicOn && touched && !videoTalking && !document.hidden) music.play().catch(() => {});
+    else music.pause();
+  }
+  if (music) {
+    for (const type of ["click", "touchend", "keydown"]) {
+      addEventListener(type, () => { touched = true; if (music.paused) tune(); }, { passive: true });
+    }
+    tuneBtn.addEventListener("click", () => {
+      touched = true;
+      musicOn = !musicOn;
+      try { localStorage.setItem("music", musicOn ? "on" : "off"); } catch { /* storage blocked */ }
+      tune();
+    });
+    tune();
+  }
 
   // ---- Turning pages -------------------------------------------------------
   function place(offset = 0) {
@@ -106,8 +140,8 @@
       const text = slides[to].querySelector("p.sr")?.innerText || slides[to].querySelector("video").getAttribute("aria-label");
       $("live").textContent = `Page ${to + 1} of ${slides.length}. ${text}`;
     }
-    try { history.replaceState(null, "", `#page-${to + 1}`); } catch { /* sandboxed preview */ }
-    if (videoOf(to)) start(videoOf(to));
+    try { history.replaceState(null, "", `#${slides[to].dataset.id || to + 1}`); } catch { /* sandboxed preview */ }
+    if (videoOf(to)) start(videoOf(to)); else tune();
   }
   const forward = () => go(current === last ? 0 : current + 1);
   const back = () => go(current - 1);
@@ -160,7 +194,7 @@
     if (swallowClick) { swallowClick = false; return; }
     if (zoomed() || e.target.closest("button, a")) return;
     const v = videoOf(current);
-    if (v) {
+    if (v && soundOf(v)) {
       const r = v.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
       if (x < 0.15) back();
       else if (x > 0.85) { if (current !== last) forward(); }
@@ -181,7 +215,16 @@
     else return;
     e.preventDefault();
   });
-  const fromLink = () => (parseInt(/^#page-(\d+)$/.exec(location.hash)?.[1], 10) || 1) - 1;
+  // #seahorse or #11. Links like #page-22 come from the first edition of the
+  // book and PDF, so they count without the pages added since.
+  function fromLink() {
+    const id = location.hash.slice(1);
+    const named = slides.findIndex((s) => s.dataset.id === id);
+    if (id && named >= 0) return named;
+    const old = /^page-(\d+)$/.exec(id);
+    if (old) return slides.indexOf(slides.filter((s) => !("new" in s.dataset))[old[1] - 1] || slides[0]);
+    return (parseInt(id, 10) || 1) - 1;
+  }
   addEventListener("hashchange", () => go(fromLink(), true));
 
   const sideways = matchMedia("(orientation: landscape)");

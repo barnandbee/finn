@@ -2,12 +2,15 @@
 
 By Jeff Parkin. A rhyming picture book, as a website (`docs/`) and a landscape PDF.
 
-- Swipe, tap or use the arrow keys to turn pages. Link to a page with `#page-5`.
-- Videos start muted. Tap the picture for sound.
+- Swipe, tap or use the arrow keys to turn pages. Link to a page with `#5`, or to a
+  video with its name, such as `#seahorse`.
+- Videos start muted. Tap the picture for sound. Two of them are silent.
 
 ## Rebuilding
 
-Page order, verses and picture descriptions are in `tools/book.json`. Keep the
+Page order, verses, picture descriptions and the background music file are in
+`tools/book.json`. Mark pages added later with `"new": true` so that old
+`#page-22` style links still work. Keep the
 original images and videos in a folder outside this repo, then run:
 
     python3 tools/build.py /path/to/originals --preview /path/to/preview.html

@@ -8,6 +8,7 @@ only read; compressed copies go in docs/. Needs Pillow, ffmpeg and Chromium
 (set CHROME if it is not found).
 """
 import argparse, base64, html, json, os, re, shutil, subprocess, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from PIL import Image, ImageOps
 
@@ -48,28 +49,29 @@ def build(src, pdf_dir):
     shutil.rmtree(MEDIA, ignore_errors=True)
     MEDIA.mkdir(parents=True)
     n = len(book["pages"])
-    slides, pdf_pages = [], []
-    for i, p in enumerate(book["pages"], 1):
+
+    def make(i, p):
         name, f = f"page-{i:02d}", src / p["file"]
         verse = "".join(f"<br>{esc(l)}" if k else esc(l) for k, l in enumerate(p["text"].split("\n")))
         sr = f'<p class="sr">{verse}</p>' if verse else ""
         jpg = pdf_dir / f"{name}.jpg"
         link = ""
         if "still" in p:
+            sound = ["-an"] if p.get("silent") else ["-c:a", "aac", "-b:a", "96k"]
             ffmpeg("-i", f, "-c:v", "libx264", "-crf", 25, "-preset", "veryslow", "-pix_fmt", "yuv420p",
-                   "-c:a", "aac", "-b:a", "96k", "-movflags", "+faststart", "-map_metadata", -1, MEDIA / f"{name}.mp4")
-            tmp = pdf_dir / "frame.png"
+                   *sound, "-movflags", "+faststart", "-map_metadata", -1, MEDIA / f"{name}.mp4")
+            tmp = pdf_dir / f"{name}-frame.png"
             ffmpeg("-i", f, "-frames:v", 1, tmp)
             Image.open(tmp).convert("RGB").save(MEDIA / f"{name}.webp", quality=82, method=6)
             ffmpeg("-ss", p["still"], "-i", f, "-frames:v", 1, tmp)
             Image.open(tmp).convert("RGB").save(jpg, quality=88, optimize=True)
-            url = f'{book["site"]}#page-{i}'
-            link = f'<a href="{esc(url)}">▶&#xFE0E; Watch the video</a>'
+            url = f'{book["site"]}#{p["id"]}'
+            link = f'<a class="{p.get("link", "")}" href="{esc(url)}">▶&#xFE0E; Watch the video</a>'
             last = i == n
             media = (f'<video data-src="media/{name}.mp4" data-poster="media/{name}.webp" muted playsinline '
                      f'preload="none" width="1280" height="720" aria-label="{esc(p["alt"])}"></video>'
-                     f'<button class="sound" type="button">Tap for sound</button>'
-                     f'<div class="panel" hidden>'
+                     + ("" if p.get("silent") else '<button class="sound" type="button">Tap for sound</button>')
+                     + f'<div class="panel{" corner" if p.get("silent") else ""}" hidden>'
                      + ('<button class="restart primary" type="button">Read again</button>' if last else "")
                      + '<button class="replay" type="button">Watch again</button>'
                      + (f'<a class="pdf" href="{book["pdf"]}">Get the PDF</a>' if last else "") + "</div>")
@@ -87,8 +89,12 @@ def build(src, pdf_dir):
             if i == 1:
                 og = resized(im, 1200)
                 og.save(DOCS / "cover.jpg", quality=80, optimize=True)
-        slides.append(f'<section class="slide" aria-label="Page {i} of {n}"><div class="page">{media}{sr}</div></section>')
-        pdf_pages.append(f'<section><img src="{jpg.name}" alt="{esc(p["alt"])} {esc(p["text"])}">{link}</section>')
+        attrs = (f' data-id="{p["id"]}"' if "id" in p else "") + (" data-new" if p.get("new") else "")
+        slide = (f'<section class="slide"{attrs} aria-label="Page {i} of {n}"><div class="page">{media}{sr}</div></section>')
+        return slide, (f'<section><img src="{jpg.name}" alt="{esc(p["alt"])} {esc(p["text"])}">{link}</section>')
+
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        slides, pdf_pages = zip(*pool.map(make, range(1, n + 1), book["pages"]))
 
     # Icon: Finn's face, from the first story page
     im = Image.open(src / "IMG_2005.png").convert("RGB")
@@ -96,8 +102,18 @@ def build(src, pdf_dir):
     im.crop([round(v * s) for v in (690, 215, 1065, 590)]).resize((180, 180), Image.LANCZOS)\
         .quantize(128).save(DOCS / "icon.png", optimize=True)
 
+    music = ""
+    if book.get("music"):
+        # Even out the volume and keep it soft: iPhones ignore volume set by a page.
+        ffmpeg("-i", src / book["music"], "-vn", "-af", "loudnorm=I=-24:TP=-3:LRA=9", "-ar", 44100, "-c:a", "libmp3lame",
+               "-b:a", "128k", "-map_metadata", -1, MEDIA / "music.mp3")
+        music = ('<audio id="music" src="media/music.mp3" loop preload="none"></audio>\n'
+                 '<button id="tune" type="button" aria-pressed="true" aria-label="Music">'
+                 '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/>'
+                 '<circle cx="16.5" cy="16" r="2.5"/><path class="off" d="M3 3l18 18"/></svg></button>')
+
     page = (TOOLS / "template.html").read_text()
-    for k, v in {"TITLE": esc(book["title"]), "AUTHOR": esc(book["author"]), "SITE": book["site"], "PDF": book["pdf"], "COUNT": str(n),
+    for k, v in {"TITLE": esc(book["title"]), "AUTHOR": esc(book["author"]), "SITE": book["site"], "PDF": book["pdf"], "COUNT": str(n), "MUSIC": music,
                  "SLIDES": "\n".join(slides)}.items():
         page = page.replace("{{" + k + "}}", v)
     (DOCS / "index.html").write_text(page)
@@ -109,6 +125,7 @@ section{{position:relative;width:1280px;height:720px;overflow:hidden;break-after
 section:last-child{{break-after:auto}} img{{display:block;width:1280px;height:720px}}
 a{{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);padding:13px 30px;border-radius:40px;
 background:#fdf3d7;border:3px solid #5b3413;color:#4a2a10;font:bold 27px Georgia,'Gelasio',serif;text-decoration:none;white-space:nowrap}}
+a.left,a.right{{bottom:auto;top:30px;transform:none}} a.left{{left:36px}} a.right{{left:auto;right:36px}}
 </style>{"".join(pdf_pages)}""")
     chrome = os.environ.get("CHROME") or "/opt/pw-browsers/chromium"
     subprocess.run([chrome, "--headless", "--no-sandbox", "--disable-gpu", "--no-pdf-header-footer",
@@ -118,7 +135,7 @@ background:#fdf3d7;border:3px solid #5b3413;color:#4a2a10;font:bold 27px Georgia
 
 def preview(out):
     """One self-contained file for checking the book before it goes online."""
-    types = {".webp": "image/webp", ".mp4": "video/mp4"}
+    types = {".webp": "image/webp", ".mp4": "video/mp4", ".mp3": "audio/mpeg"}
     page = (DOCS / "index.html").read_text()
     page = page.replace('<link rel="stylesheet" href="book.css">', f"<style>{(DOCS / 'book.css').read_text()}</style>")
     page = re.sub(r'<link rel="(?:icon|apple-touch-icon)"[^>]*>', "", page)
@@ -128,7 +145,7 @@ def preview(out):
     page = re.sub(r"media/(page-\d+)-\d+\.webp", lambda m: "media/" + sorted(
         MEDIA.glob(m[1] + "-*.webp"), key=lambda f: int(f.stem.split("-")[-1]))[-1].name, page)
     uri = lambda m: f"data:{types[Path(m[0]).suffix]};base64," + base64.b64encode((DOCS / m[0]).read_bytes()).decode()
-    page = re.sub(r"media/[\w-]+\.(?:webp|mp4)", uri, page)
+    page = re.sub(r"media/[\w-]+\.(?:webp|mp4|mp3)", uri, page)
     js = (DOCS / "book.js").read_text()
     page = page.replace('<script src="book.js" defer></script>', "").replace("</body>", f"<script>{js}</script></body>")
     out.write_text(page)
