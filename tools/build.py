@@ -65,10 +65,11 @@ def build(src, pdf_dir):
         link = ""
         if "still" in p:
             sound = ["-an"] if p.get("silent") else ["-c:a", "aac", "-b:a", "96k"]
-            ffmpeg("-i", f, "-c:v", "libx264", "-crf", 25, "-preset", "veryslow", "-pix_fmt", "yuv420p",
+            start = ["-ss", p.get("start", 0)]  # skip a flawed opening
+            ffmpeg(*start, "-i", f, "-c:v", "libx264", "-crf", 25, "-preset", "veryslow", "-pix_fmt", "yuv420p",
                    *sound, "-movflags", "+faststart", "-map_metadata", -1, MEDIA / f"{name}.mp4")
             tmp = pdf_dir / f"{name}-frame.png"
-            ffmpeg("-i", f, "-frames:v", 1, tmp)
+            ffmpeg(*start, "-i", f, "-frames:v", 1, tmp)
             Image.open(tmp).convert("RGB").save(MEDIA / f"{name}.webp", quality=82, method=6)
             ffmpeg("-ss", p["still"], "-i", f, "-frames:v", 1, tmp)
             Image.open(tmp).convert("RGB").save(jpg, quality=88, optimize=True)

@@ -4,7 +4,7 @@ By Jeff Parkin. A rhyming picture book, as a website (`docs/`) and a landscape P
 
 - Swipe, tap or use the arrow keys to turn pages. Link to a page with `#5`, or to a
   video with its name, such as `#seahorse`.
-- Videos start muted. Tap the picture for sound. Two of them are silent.
+- Videos start muted. Tap the picture for sound. Some are silent.
 
 ## Rebuilding
 
