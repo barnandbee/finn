@@ -179,12 +179,13 @@
   next.addEventListener("click", forward);
 
   // ---- Swipe ---------------------------------------------------------------
-  let drag = null, swallowClick = false;
+  let drag = null, touchTap = null, swallowClick = false;
   const zoomed = () => (window.visualViewport?.scale || 1) > 1.05;
   window.visualViewport?.addEventListener("resize", () => stage.classList.toggle("zoomed", zoomed()));
 
   stage.addEventListener("pointerdown", (e) => {
     swallowClick = false;
+    touchTap = null;
     if (!e.isPrimary) { cancel(); swallowClick = true; return; } // second finger: pinch
     if (e.pointerType === "mouse" || zoomed()) return;
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, t: e.timeStamp, dx: 0, on: false };
@@ -203,9 +204,12 @@
   });
   stage.addEventListener("pointerup", (e) => {
     if (!drag || e.pointerId !== drag.id) return;
-    const { dx, t, on } = drag;
+    const { dx, y, t, on } = drag;
     drag = null;
-    if (!on) return;
+    if (!on) {
+      if (e.timeStamp - t < 600 && Math.abs(e.clientY - y) < 10) touchTap = { x: e.clientX, target: e.target };
+      return;
+    }
     track.classList.remove("still");
     const flick = Math.abs(dx) > 30 && Math.abs(dx) / (e.timeStamp - t) > 0.35;
     if (flick || Math.abs(dx) > innerWidth * 0.22) go(current + (dx < 0 ? 1 : -1)); else place();
@@ -220,18 +224,29 @@
 
   // ---- Tap: left third goes back, the rest goes on. On a video page the
   // middle of the picture switches the sound and only the sides turn pages.
+  // Touches are handled on touchend, as Chrome can drop the click after a swipe.
+  stage.addEventListener("touchend", (e) => {
+    if (!touchTap || touchTap.target.closest("button, a")) return;
+    e.preventDefault(); // no second, simulated click
+    const { x } = touchTap;
+    touchTap = null;
+    tap(x);
+  });
   stage.addEventListener("click", (e) => {
     if (swallowClick) { swallowClick = false; return; }
-    if (zoomed() || e.target.closest("button, a")) return;
+    if (!e.target.closest("button, a")) tap(e.clientX);
+  });
+  function tap(clientX) {
+    if (zoomed()) return;
     const v = videoOf(current);
     if (v && soundOf(v)) {
-      const r = v.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+      const r = v.getBoundingClientRect(), x = (clientX - r.left) / r.width;
       if (x < 0.15) back();
       else if (x > 0.85) { if (current !== last) forward(); }
       else toggleSound(v);
-    } else if (e.clientX < innerWidth / 3) back();
+    } else if (clientX < innerWidth / 3) back();
     else if (current !== last) forward();
-  });
+  }
 
   // ---- Keys and links ------------------------------------------------------
   addEventListener("keydown", (e) => {
