@@ -85,22 +85,52 @@
   // ---- Background music ----------------------------------------------------
   // Browsers only allow sound after a tap or key press, so the music starts with
   // the first one. It pauses while a video is playing its own sound.
-  const music = $("music"), tuneBtn = $("tune");
+  // Pages can name their own song; the rest share the "main" one.
+  const songs = [...document.querySelectorAll("audio[data-song]")], tuneBtn = $("tune");
   let musicOn = true, touched = false;
   try { musicOn = localStorage.getItem("music") !== "off"; } catch { /* storage blocked */ }
-  if (music) music.src = playable(music.getAttribute("src"));
+  for (const song of songs) song.src = playable(song.getAttribute("src"));
 
   function tune() {
-    if (!music) return;
+    if (!songs.length) return;
     const v = videoOf(current);
     const videoTalking = v && !v.muted && panelOf(v).hidden;
+    const play = musicOn && touched && !videoTalking && !document.hidden;
+    const name = slides[current]?.dataset.song || "main";
     tuneBtn.setAttribute("aria-pressed", musicOn);
-    if (musicOn && touched && !videoTalking && !document.hidden) music.play().catch(() => {});
-    else music.pause();
+    for (const song of songs) {
+      clearInterval(song.fade);
+      if (song.dataset.song !== name) {
+        if (play) fadeOut(song); else rewind(song);
+      } else if (play) {
+        song.volume = 1;
+        song.play().catch(() => {});
+      } else song.pause();
+    }
   }
-  if (music) {
+  function rewind(song) {
+    song.pause();
+    if (song.dataset.song !== "main" && song.currentTime) song.currentTime = 0;
+  }
+  function fadeOut(song) {
+    if (song.paused) return rewind(song);
+    song.steps = 0;
+    song.fade = setInterval(() => {
+      song.volume = Math.max(0, song.volume - 0.1);
+      song.steps += 1; // iPhones keep the volume fixed, so count too
+      if (song.steps < 10) return;
+      clearInterval(song.fade);
+      rewind(song);
+    }, 50);
+  }
+  if (songs.length) {
+    // Retry on each touch: iPhones may refuse a song started by the swipe itself.
     for (const type of ["click", "touchend", "keydown"]) {
-      addEventListener(type, () => { touched = true; if (music.paused) tune(); }, { passive: true });
+      addEventListener(type, () => {
+        touched = true;
+        const name = slides[current].dataset.song || "main";
+        if (songs.some((s) => s.dataset.song === name && s.paused)) tune();
+      }, { passive: true });
     }
     tuneBtn.addEventListener("click", () => {
       touched = true;

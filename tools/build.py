@@ -89,7 +89,8 @@ def build(src, pdf_dir):
             if i == 1:
                 og = resized(im, 1200)
                 og.save(DOCS / "cover.jpg", quality=80, optimize=True)
-        attrs = (f' data-id="{p["id"]}"' if "id" in p else "") + (" data-new" if p.get("new") else "")
+        attrs = (f' data-id="{p["id"]}"' if "id" in p else "") + (" data-new" if p.get("new") else "") + (
+            f' data-song="{p["song"]}"' if "song" in p else "")
         slide = (f'<section class="slide"{attrs} aria-label="Page {i} of {n}"><div class="page">{media}{sr}</div></section>')
         return slide, (f'<section><img src="{jpg.name}" alt="{esc(p["alt"])} {esc(p["text"])}">{link}</section>')
 
@@ -103,12 +104,13 @@ def build(src, pdf_dir):
         .quantize(128).save(DOCS / "icon.png", optimize=True)
 
     music = ""
-    if book.get("music"):
+    for name, song in book.get("music", {}).items():
         # Even out the volume and keep it soft: iPhones ignore volume set by a page.
-        ffmpeg("-i", src / book["music"], "-vn", "-af", "loudnorm=I=-24:TP=-3:LRA=9", "-ar", 44100, "-c:a", "libmp3lame",
-               "-b:a", "128k", "-map_metadata", -1, MEDIA / "music.mp3")
-        music = ('<audio id="music" src="media/music.mp3" loop preload="none"></audio>\n'
-                 '<button id="tune" type="button" aria-pressed="true" aria-label="Music">'
+        ffmpeg("-i", src / song, "-vn", "-af", "loudnorm=I=-24:TP=-3:LRA=9", "-ar", 44100, "-c:a", "libmp3lame",
+               "-b:a", "128k", "-map_metadata", -1, MEDIA / f"music-{name}.mp3")
+        music += f'<audio data-song="{name}" src="media/music-{name}.mp3" loop preload="none"></audio>\n'
+    if music:
+        music += ('<button id="tune" type="button" aria-pressed="true" aria-label="Music">'
                  '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/>'
                  '<circle cx="16.5" cy="16" r="2.5"/><path class="off" d="M3 3l18 18"/></svg></button>')
 

@@ -4,7 +4,7 @@
   "site": "https://barnandbee.github.io/finn/",
   "pdf": "mr-finn-boffington-sausage-under-the-sea.pdf",
   "pages": [
-    {"file": "IMG_2004.png", "alt": "Front cover. Under the sea, blue, box-shaped Mr. Finn Boffington swims with a map and a lantern. Duchess Capybara-Wiggins rides in a brass submarine, a giant sausage floats on an anchor, and orange Mr. Flynn Boddington scowls from a cave.", "text": "Mr. Finn Boffington Searches for a Sausage Under the Sea\nBy Jeff Parkin"},
+    {"file": "IMG_2004.png", "song": "adventure", "alt": "Front cover. Under the sea, blue, box-shaped Mr. Finn Boffington swims with a map and a lantern. Duchess Capybara-Wiggins rides in a brass submarine, a giant sausage floats on an anchor, and orange Mr. Flynn Boddington scowls from a cave.", "text": "Mr. Finn Boffington Searches for a Sausage Under the Sea\nBy Jeff Parkin"},
     {"file": "IMG_2005.png", "alt": "In a jungle cabin, Finn holds a sealed envelope at a pancake breakfast with a monkey, a jaguar, two toucans and a bright little bird.", "text": "A royal letter sealed in wax arrived for Mr. Finn,\nA rather fancy envelope with velvet tucked within."},
     {"file": "IMG_2006.png", "alt": "Finn reads the letter aloud and pictures the Duchess, a capybara in a crown, in her submarine.", "text": "From Duchess Capybara-Wiggins, curly writing said,\n“Your European trip was grand, but we must dive instead!”"},
     {"file": "IMG_2008.png", "alt": "Finn tells his friends the story. Thought bubbles show the Duchess and a sausage tied to an anchor on the sea bed.", "text": "By Koonya Beach, beneath the waves, a legend is asleep,\nThe Great Mysterious Sea Sausage, hidden in the deep!"},
@@ -28,7 +28,7 @@
     {"file": "IMG_2027.png", "alt": "Flynn slumps in his boat, remembering himself happily eating the same sausages in his kitchen.", "text": "It was the very breakfast meat that he often ate at dawn!"},
     {"file": "IMG_2028.png", "alt": "Flynn stands in his boat, shaking his fists. His shout arcs across the sky and splashes into the sea.", "text": "Flynn shook his fists into the wind and screamed: BOFFINGTONNnnnn!"},
     {"file": "IMG_2028-video.mp4", "id": "scream", "still": 2.4, "alt": "Video: Flynn screams “BOFFINGTONNnnnn!” from his boat, and the view zooms out until the whole Earth is floating in space.", "text": ""},
-    {"file": "IMG_2030.png", "alt": "A seaside feast of pancakes, fruit and sausages. Finn, the Duchess, an orangutan in a top hat, the monkey, the jaguar and the toucans celebrate around a fountain, with the seahorse safe in a bubble of water.", "text": "The End?"},
-    {"file": "IMG_2030-video.mp4", "id": "wink", "still": 6.7, "alt": "Video: at the feast, the view moves in on Finn, who smiles and winks as the picture closes to black.", "text": ""}
+    {"file": "IMG_2030.png", "song": "adventure", "alt": "A seaside feast of pancakes, fruit and sausages. Finn, the Duchess, an orangutan in a top hat, the monkey, the jaguar and the toucans celebrate around a fountain, with the seahorse safe in a bubble of water.", "text": "The End?"},
+    {"file": "IMG_2030-video.mp4", "song": "adventure", "id": "wink", "still": 6.7, "alt": "Video: at the feast, the view moves in on Finn, who smiles and winks as the picture closes to black.", "text": ""}
   ]
 }
