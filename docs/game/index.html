@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Finn’s Sausage Quest</title>
+<meta name="description" content="A retro platform game from the picture book Mr. Finn Boffington Searches for a Sausage Under the Sea.">
+<meta name="theme-color" content="#0a2a33">
+<meta property="og:title" content="Finn’s Sausage Quest">
+<meta property="og:url" content="https://barnandbee.github.io/finn/game/">
+<meta property="og:image" content="https://barnandbee.github.io/finn/cover.jpg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="../icon.png">
+<link rel="apple-touch-icon" href="../icon.png">
+<link rel="stylesheet" href="game.css">
+<script src="atlas.js" defer></script>
+<script src="engine.js" defer></script>
+<script src="levels.js" defer></script>
+<script src="game.js" defer></script>
+</head>
+<body>
+<div id="stage"><canvas id="screen" role="img" aria-label="Finn’s Sausage Quest, a platform game"></canvas></div>
+<button id="pause" type="button" aria-label="Pause" hidden><i></i><i></i></button>
+<div id="pad" hidden aria-hidden="true">
+  <div class="move"><b data-k="left"><svg viewBox="0 0 8 8"><path d="M5 1v6H4V6H3V5H2V3h1V2h1V1z"/></svg></b><b data-k="right"><svg viewBox="0 0 8 8"><path d="M3 1v6h1V6h1V5h1V3H5V2H4V1z"/></svg></b></div>
+  <div class="act"><b data-k="toss"><span class="snag"></span><em id="snags">0</em></b><b data-k="jump"><svg viewBox="0 0 8 8"><path d="M1 5h6V4H6V3H5V2H3v1H2v1H1z"/></svg></b></div>
+</div>
+<main id="panel"><p class="load">Loading…</p></main>
+<audio data-song="adventure" loop preload="none" src="../media/music-adventure.mp3"></audio>
+<audio data-song="main" loop preload="none" src="../media/music-main.mp3"></audio>
+<p id="live" class="sr" aria-live="polite"></p>
+<noscript><p class="load">The game needs JavaScript. You can <a href="../">read the book</a> instead.</p></noscript>
+</body>
+</html>

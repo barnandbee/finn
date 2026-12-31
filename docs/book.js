@@ -164,6 +164,7 @@
 
     prev.disabled = to === 0;
     document.body.classList.toggle("last", to === last);
+    document.body.classList.toggle("first", to === 0);
     next.setAttribute("aria-label", to === last ? "Read again from the start" : "Next page");
     $("count").textContent = `${to + 1} / ${slides.length}`;
     if (!jump) {

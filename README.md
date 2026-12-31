@@ -18,3 +18,15 @@ original images and videos in a folder outside this repo, then run:
 This needs Python with Pillow, ffmpeg and Chromium (set `CHROME` to its path).
 It replaces `docs/media`, `docs/index.html` and the PDF. The preview is a single
 file for checking the book before publishing.
+
+## The game
+
+`docs/game/` is a five-level platform game based on the book, at `/game/` on the site.
+
+- `engine.js` holds the rules, `levels.js` the levels, and `game.js` the drawing, sound and
+  controls. There is nothing to compile.
+- `python3 tools/game_art.py` draws every sprite, tile and backdrop, and makes the story cards
+  from the book's own pages.
+- `python3 tools/game_preview.py out.html` packs the game into one file to try before publishing.
+- `node tools/game_check.js` plays every level to prove it can be finished. Run it after
+  changing a level.

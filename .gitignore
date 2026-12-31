@@ -8,4 +8,5 @@ IMG_*
 # ...except the compressed files the site needs
 !/docs/media/*.mp4
 !/docs/icon.png
+!/docs/game/*.png
 __pycache__/
